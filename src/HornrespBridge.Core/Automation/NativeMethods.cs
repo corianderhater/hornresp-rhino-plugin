@@ -81,9 +81,28 @@ internal static class NativeMethods
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     internal static extern IntPtr SendMessageW(IntPtr hWnd, uint msg, IntPtr wParam, string lParam);
 
+    [DllImport("user32.dll")]
+    internal static extern IntPtr SendMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, ref RECT lParam);
+
     internal const uint MF_BYPOSITION = 0x400;
     internal const uint WM_COMMAND = 0x0111;
     internal const uint WM_SETTEXT = 0x000C;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")]
+    internal static extern IntPtr SendMessageBuf(IntPtr hWnd, uint msg, IntPtr wParam, StringBuilder lParam);
+
+    // List box (selecting a file in the Import form's list to enable its Open button).
+    internal const uint LB_SETCURSEL = 0x0186;
+    internal const uint LB_GETITEMRECT = 0x0198;
+    internal const uint LB_GETCOUNT = 0x018B;
+    internal const uint LB_GETTEXT = 0x0189;
+    internal const uint LB_GETTEXTLEN = 0x018A;
+    internal const uint WM_LBUTTONDOWN = 0x0201;
+    internal const uint WM_LBUTTONUP = 0x0202;
+    internal const int MK_LBUTTON = 0x0001;
 
     internal const int SW_RESTORE = 9;
     internal const int SW_SHOW = 5;

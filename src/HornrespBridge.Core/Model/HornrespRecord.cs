@@ -24,6 +24,11 @@ public sealed class HornrespRecord
     /// A minimal valid design seeded from Hornresp's built-in defaults: the Default Driver plus a
     /// single 100 cm² → 1000 cm², 100 cm exponential horn segment in half-space.
     /// </summary>
+    /// <summary>
+    /// Hornresp's built-in default design (captured from <c>default_record.txt</c>): a two-segment
+    /// Con+Exp horn with a rear + throat chamber, in eighth-space. This is a known-good, fully
+    /// *calculable* record — a minimal no-chamber horn can crash Hornresp's solver.
+    /// </summary>
     public static HornrespRecord Default() => new()
     {
         RecordId = 1,
@@ -31,17 +36,11 @@ public sealed class HornrespRecord
         Driver = DriverParameters.Default(),
         Segments = new[]
         {
-            new HornSegment
-            {
-                StartArea = 100.0,
-                EndArea = 1000.0,
-                Length = 100.0,
-                Flare = 1.0,
-                Shape = SegmentShape.Exp,
-            },
+            new HornSegment { StartArea = 80.0, EndArea = 350.0, Length = 60.0, Flare = 0.0, Shape = SegmentShape.Con },
+            new HornSegment { StartArea = 350.0, EndArea = 2400.0, Length = 75.0, Flare = 70.27, Shape = SegmentShape.Exp },
         },
-        Chamber = ChamberParameters.None(),
-        Radiation = RadiationSettings.Default(),
+        Chamber = new ChamberParameters { Vrc = 14.0, Lrc = 16.0, Vtc = 900.0, Atc = 350.0 },
+        Radiation = new RadiationSettings { AngPiFactor = 0.5, Eg = 2.83, Rg = 0.0, Nd = 1 },
     };
 
     public HornrespRecord With(Action<Builder> mutate)

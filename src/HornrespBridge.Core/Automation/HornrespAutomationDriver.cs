@@ -45,16 +45,15 @@ public sealed class HornrespAutomationDriver : IHornrespDriver
             _weLaunched = true;
         }
 
-        // The real UI is a visible top-level form that owns a Win32 menu (ThunderRT6FormDC,
-        // "Hornresp - Input Parameters") — NOT the ThunderRT6Main shell.
-        _formHandle = WaitForWindow(
-            () => Win32Controls.TopLevelWindowsOfProcess((uint)_process!.Id)
-                .FirstOrDefault(w => w.Visible && Win32Menu.HasMenu(w.Handle)).Handle,
-            _config.TimeoutMs);
+        // The real UI is the visible ThunderRT6FormDC form ("Hornresp - Input Parameters"), NOT the
+        // ThunderRT6Main shell. Identify it as the window that actually offers File > Import > Hornresp
+        // Record — this also waits out the VB6 menu not yet being built on a fresh launch.
+        _formHandle = WaitForWindow(FindInputForm, _config.TimeoutMs);
 
         if (_formHandle == IntPtr.Zero)
             throw new HornrespAutomationException(
-                "Could not find the Hornresp input-parameters form (a visible window owning a menu).");
+                "Could not find the Hornresp input-parameters form (a visible window whose menu offers " +
+                "File > Import > Hornresp Record).");
 
         NativeMethods.BringToFront(_formHandle);
     }
@@ -71,11 +70,52 @@ public sealed class HornrespAutomationDriver : IHornrespDriver
         if (form == IntPtr.Zero)
             throw new HornrespAutomationException("The 'Import Hornresp Record' form did not appear.");
 
-        // The file is already in Hornresp's Import folder; select it by name then accept.
-        // TODO M1a: the Import form's exact controls are not yet inspected (the Export form is — they
-        // are assumed analogous: a name text box + an accept button). Verify the button caption.
-        DriveRecordForm(form, Path.GetFileNameWithoutExtension(recordFilePath),
-            HornrespWindowMap.OpenButtonNames);
+        DriveImportForm(form, Path.GetFileNameWithoutExtension(recordFilePath));
+    }
+
+    /// <summary>
+    /// Drive the "Import Hornresp Record" form: select the file in the list (which enables Open),
+    /// click Open, and dismiss any follow-up message box. The Open button is disabled until a list
+    /// item is selected, so simply typing the name + clicking Open does not work.
+    /// </summary>
+    private void DriveImportForm(IntPtr form, string recordName)
+    {
+        var list = Win32Controls.FirstVisibleOfClass(form, "ThunderRT6ListBox")
+                   ?? throw new HornrespAutomationException("The import form has no file list.");
+
+        if (!Win32Controls.ClickListItem(list.Handle, recordName, out var items))
+            throw new HornrespAutomationException(
+                $"Record '{recordName}' is not in Hornresp's import list. Available: [{string.Join(", ", items)}].");
+        Thread.Sleep(250);
+
+        foreach (var name in HornrespWindowMap.OpenButtonNames)
+        {
+            var btn = Win32Controls.FindByText(form, name);
+            if (btn != null)
+            {
+                Win32Controls.Click(btn.Value.Handle);
+                Thread.Sleep(300);
+                DismissMessageBox();
+                return;
+            }
+        }
+        throw new HornrespAutomationException("The import form has no Open button.");
+    }
+
+    /// <summary>Click OK/Yes on a standard message box if one is showing. Returns true if it did.</summary>
+    private bool DismissMessageBox()
+    {
+        var dialog = Win32Controls.TopLevelWindowsOfProcess((uint)_process!.Id)
+            .FirstOrDefault(w => w.Visible &&
+                string.Equals(w.ClassName, HornrespWindowMap.CommonDialogClass, StringComparison.OrdinalIgnoreCase));
+        if (dialog.Handle == IntPtr.Zero) return false;
+
+        foreach (var name in new[] { "OK", "&OK", "Yes", "&Yes" })
+        {
+            var btn = Win32Controls.FindByText(dialog.Handle, name);
+            if (btn != null) { Win32Controls.Click(btn.Value.Handle); return true; }
+        }
+        return false;
     }
 
     public void Calculate()
@@ -87,27 +127,35 @@ public sealed class HornrespAutomationDriver : IHornrespDriver
                      ?? throw new HornrespAutomationException(
                          $"Could not find the '{HornrespWindowMap.CalculateButtonText}' button on the Hornresp form.");
         Win32Controls.Click(button.Handle);
-
-        // TODO M1a: replace the settle delay with explicit completion detection once post-Calculate
-        // window behaviour is characterised.
         Thread.Sleep(700);
+
+        // Calculate can raise informational message boxes (e.g. "Air Chamber Resonances") that block
+        // the result chart from opening; dismiss any that appear.
+        for (int i = 0; i < 6 && DismissMessageBox(); i++)
+            Thread.Sleep(300);
+        Thread.Sleep(300);
     }
 
     public void ExportAllChartData(string targetPath)
     {
         EnsureReady();
 
-        // After Calculate, result curves live on chart windows (e.g. "Hornresp - Acoustical Power"),
-        // each with its own menu where File > Export > All Chart Data writes every curve to one file.
+        // Calculate auto-opens a chart window (a Schematic Diagram). The schematic can't export curve
+        // data, so switch that window to a data chart (Acoustical Power) via its Window menu — only
+        // then is File > Export > All Chart Data available.
         IntPtr chart = WaitForWindow(FindChartWindow, _config.TimeoutMs);
         if (chart == IntPtr.Zero)
-        {
-            TryOpenChartViaWindowMenu();           // fallback: ask the input form to open a chart
-            chart = WaitForWindow(FindChartWindow, _config.TimeoutMs);
-        }
+            throw new HornrespAutomationException("No Hornresp chart window appeared after Calculate.");
+
+        // Switch the chart window to Acoustical Power (a data chart that exports curve data) via its
+        // Window menu, then locate the window now offering All Chart Data.
+        int acId = Win32Menu.FindCommandId(chart, HornrespWindowMap.AcousticalPowerWindowMenuPath);
+        if (acId >= 0) { Win32Menu.PostCommand(chart, acId); Thread.Sleep(400); }
+
+        chart = WaitForWindow(FindExportableChartWindow, _config.TimeoutMs);
         if (chart == IntPtr.Zero)
             throw new HornrespAutomationException(
-                "No Hornresp chart window offering 'File > Export > All Chart Data' was found. Did Calculate run?");
+                "No Hornresp chart window offering 'File > Export > All Chart Data' was found.");
 
         NativeMethods.BringToFront(chart);
         int id = Win32Menu.FindCommandId(chart, HornrespWindowMap.AllChartDataMenuPath);
@@ -125,24 +173,43 @@ public sealed class HornrespAutomationDriver : IHornrespDriver
         DriveRecordForm(form, Path.GetFileNameWithoutExtension(targetPath), HornrespWindowMap.SaveButtonNames);
     }
 
+    /// <summary>The input-parameters form = the visible window whose menu offers File &gt; Import &gt; Hornresp Record.</summary>
+    private IntPtr FindInputForm()
+    {
+        foreach (var w in Win32Controls.TopLevelWindowsOfProcess((uint)_process!.Id))
+        {
+            if (!w.Visible || !Win32Menu.HasMenu(w.Handle)) continue;
+            if (Win32Menu.FindCommandId(w.Handle, HornrespWindowMap.ImportRecordMenuPath) >= 0)
+                return w.Handle;
+        }
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Any visible Hornresp chart window — title "Hornresp - …" other than the input form.</summary>
     private IntPtr FindChartWindow()
     {
         foreach (var w in Win32Controls.TopLevelWindowsOfProcess((uint)_process!.Id))
         {
             if (!w.Visible || !Win32Menu.HasMenu(w.Handle)) continue;
             if (w.Text.Contains(HornrespWindowMap.InputFormTitle, StringComparison.OrdinalIgnoreCase)) continue;
-            if (!w.Text.Contains(HornrespWindowMap.MainWindowTitleContains, StringComparison.OrdinalIgnoreCase)) continue;
-            if (Win32Menu.FindCommandId(w.Handle, HornrespWindowMap.AllChartDataMenuPath) >= 0)
+            if (w.Text.Contains(HornrespWindowMap.MainWindowTitleContains, StringComparison.OrdinalIgnoreCase) &&
+                w.Text.Contains('-'))
                 return w.Handle;
         }
         return IntPtr.Zero;
     }
 
-    private void TryOpenChartViaWindowMenu()
+    /// <summary>A chart window whose menu offers File &gt; Export &gt; All Chart Data (i.e. a data chart).</summary>
+    private IntPtr FindExportableChartWindow()
     {
-        int id = Win32Menu.FindCommandId(_formHandle, HornrespWindowMap.AcousticalPowerWindowMenuPath);
-        if (id >= 0) Win32Menu.PostCommand(_formHandle, id);
-        Thread.Sleep(400);
+        foreach (var w in Win32Controls.TopLevelWindowsOfProcess((uint)_process!.Id))
+        {
+            if (!w.Visible || !Win32Menu.HasMenu(w.Handle)) continue;
+            if (w.Text.Contains(HornrespWindowMap.InputFormTitle, StringComparison.OrdinalIgnoreCase)) continue;
+            if (Win32Menu.FindCommandId(w.Handle, HornrespWindowMap.AllChartDataMenuPath) >= 0)
+                return w.Handle;
+        }
+        return IntPtr.Zero;
     }
 
     /// <summary>

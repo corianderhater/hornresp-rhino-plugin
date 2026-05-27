@@ -18,10 +18,25 @@
       "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- probe 126 2>&1)",
       "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- form Export 2>&1)",
       "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- capturefmt 2>&1)",
-      "PowerShell(dotnet test HornrespBridge.sln --nologo 2>&1)"
+      "PowerShell(dotnet test HornrespBridge.sln --nologo 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- run 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- probe 17 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- form \"Import Hornresp Record\" 2>&1)",
+      "PowerShell(Stop-Process -Name Hornresp -Force -ErrorAction SilentlyContinue)",
+      "PowerShell(dotnet build spikes/AutomationSpike/AutomationSpike.csproj -c Debug --nologo 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- import default_record 2>&1)",
+      "PowerShell(Start-Process \"C:\\\\hornresps\\\\Hornresp\\\\Hornresp.exe\")",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- calc default_record 2>&1)",
+      "PowerShell(Stop-Process -Name AutomationSpike -Force -ErrorAction SilentlyContinue)",
+      "PowerShell(Get-Process Hornresp,AutomationSpike -ErrorAction SilentlyContinue)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- genfile 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- calc hrbridge1 2>&1)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)"
     ],
     "additionalDirectories": [
-      "C:\\hornresps\\Hornresp\\Export"
+      "C:\\hornresps\\Hornresp\\Export",
+      "C:\\hornresps\\Hornresp\\Import"
     ]
   }
 }

@@ -35,33 +35,33 @@ public sealed class GH_HornrespAssembleRecord : GH_Component
 
         // Amplifier / radiation (7..10)
         pManager.AddIntegerParameter("Nd", "Nd", "Number of identical drivers", GH_ParamAccess.item, 1);
-        pManager.AddNumberParameter("Ang", "Ang", "Radiation angle as a multiple of Pi (2.0 = half-space)", GH_ParamAccess.item, 2.0);
+        pManager.AddNumberParameter("Ang", "Ang", "Radiation angle as a multiple of Pi (0.5 = eighth-space, 2.0 = half-space)", GH_ParamAccess.item, 0.5);
         pManager.AddNumberParameter("Eg", "Eg", "Drive voltage (V); 2.83 V = 1 W / 8 Ω", GH_ParamAccess.item, 2.83);
         pManager.AddNumberParameter("Rg", "Rg", "Generator output resistance (Ω)", GH_ParamAccess.item, 0.0);
 
         // Chamber / port (11..16)
-        pManager.AddNumberParameter("Vrc", "Vrc", "Rear chamber volume (L)", GH_ParamAccess.item, 0.0);
-        pManager.AddNumberParameter("Lrc", "Lrc", "Rear chamber length (cm)", GH_ParamAccess.item, 0.0);
-        pManager.AddNumberParameter("Vtc", "Vtc", "Throat chamber volume (cc)", GH_ParamAccess.item, 0.0);
-        pManager.AddNumberParameter("Atc", "Atc", "Throat chamber area (cm²)", GH_ParamAccess.item, 0.0);
+        pManager.AddNumberParameter("Vrc", "Vrc", "Rear chamber volume (L)", GH_ParamAccess.item, 14.0);
+        pManager.AddNumberParameter("Lrc", "Lrc", "Rear chamber length (cm)", GH_ParamAccess.item, 16.0);
+        pManager.AddNumberParameter("Vtc", "Vtc", "Throat chamber volume (cc)", GH_ParamAccess.item, 900.0);
+        pManager.AddNumberParameter("Atc", "Atc", "Throat chamber area (cm²)", GH_ParamAccess.item, 350.0);
         pManager.AddNumberParameter("Ap", "Ap", "Port area (cm²)", GH_ParamAccess.item, 0.0);
         pManager.AddNumberParameter("Lpt", "Lpt", "Port length (cm)", GH_ParamAccess.item, 0.0);
 
         // Horn segment areas S1..S5 (17..21)
-        pManager.AddNumberParameter("S1", "S1", "Segment 1 throat area (cm²)", GH_ParamAccess.item, 100.0);
-        pManager.AddNumberParameter("S2", "S2", "Segment 1 mouth / segment 2 throat area (cm²)", GH_ParamAccess.item, 1000.0);
-        pManager.AddNumberParameter("S3", "S3", "Segment 2 mouth / segment 3 throat area (cm²)", GH_ParamAccess.item, 0.0);
+        pManager.AddNumberParameter("S1", "S1", "Segment 1 throat area (cm²)", GH_ParamAccess.item, 80.0);
+        pManager.AddNumberParameter("S2", "S2", "Segment 1 mouth / segment 2 throat area (cm²)", GH_ParamAccess.item, 350.0);
+        pManager.AddNumberParameter("S3", "S3", "Segment 2 mouth / segment 3 throat area (cm²)", GH_ParamAccess.item, 2400.0);
         pManager.AddNumberParameter("S4", "S4", "Segment 3 mouth / segment 4 throat area (cm²)", GH_ParamAccess.item, 0.0);
         pManager.AddNumberParameter("S5", "S5", "Segment 4 mouth area (cm²)", GH_ParamAccess.item, 0.0);
 
         // Horn segment lengths L12..L45 (22..25)
-        pManager.AddNumberParameter("L12", "L12", "Segment 1 length (cm)", GH_ParamAccess.item, 100.0);
-        pManager.AddNumberParameter("L23", "L23", "Segment 2 length (cm)", GH_ParamAccess.item, 0.0);
+        pManager.AddNumberParameter("L12", "L12", "Segment 1 length (cm)", GH_ParamAccess.item, 60.0);
+        pManager.AddNumberParameter("L23", "L23", "Segment 2 length (cm)", GH_ParamAccess.item, 75.0);
         pManager.AddNumberParameter("L34", "L34", "Segment 3 length (cm)", GH_ParamAccess.item, 0.0);
         pManager.AddNumberParameter("L45", "L45", "Segment 4 length (cm)", GH_ParamAccess.item, 0.0);
 
         // Horn segment flares F12..F45 (26..29)
-        pManager.AddNumberParameter("F12", "F12", "Segment 1 flare parameter", GH_ParamAccess.item, 1.0);
+        pManager.AddNumberParameter("F12", "F12", "Segment 1 flare parameter (0 for conical)", GH_ParamAccess.item, 0.0);
         pManager.AddNumberParameter("F23", "F23", "Segment 2 flare parameter", GH_ParamAccess.item, 0.0);
         pManager.AddNumberParameter("F34", "F34", "Segment 3 flare parameter", GH_ParamAccess.item, 0.0);
         pManager.AddNumberParameter("F45", "F45", "Segment 4 flare parameter", GH_ParamAccess.item, 0.0);
@@ -109,7 +109,9 @@ public sealed class GH_HornrespAssembleRecord : GH_Component
                 EndArea = s[i + 1],
                 Length = l[i],
                 Flare = f[i],
-                Shape = SegmentShape.Exp,
+                // v1 emits conical segments (geometrically unambiguous, always imports cleanly).
+                // Exponential/parabolic/hyperbolic need a consistent flare value — future enhancement.
+                Shape = SegmentShape.Con,
             });
         }
 

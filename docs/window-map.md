@@ -106,10 +106,25 @@ parses the file. Implemented in `HornrespAutomationDriver.ExportAllChartData` +
 
 > Window-menu items carry a leading number ("4 Acoustical Power"); `Win32Menu` strips it when matching.
 
-## Still to confirm
+## Verified end-to-end (and the gotchas that took it there)
 
-- **Import form controls** — the `Export` form is verified; the `Import Hornresp Record` form is
-  assumed analogous (name text box + accept button) but not yet inspected. Verify with
-  `AutomationSpike` once an import is triggered, and confirm a generated record round-trips.
-- **Calculate completion timing** — the driver currently uses a fixed settle delay; characterise the
-  real post-Calculate timing and replace with explicit detection.
+The full chain — write record → import → Calculate → export All Chart Data → parse — has been run
+successfully against the live app (533-point SPL/impedance/phase/displacement curves returned). The
+non-obvious things that had to be handled:
+
+1. **The `ID` field is a format/version stamp, not a counter — and a wrong value crashes the solver.**
+   A record with `ID = 1.00` imports fine but **crashes Hornresp on Calculate** (the process exits).
+   Hornresp's own exports use `ID = 55.30`; the serializer now emits exactly that. (Two files identical
+   except `ID` reproduced the crash vs. success — this was the single hardest bug.)
+2. **The Import form's `Open` button is disabled until a file is *selected in its ListBox*.** Typing
+   the name into the text box is not enough. The driver selects the list item (and posts a mouse
+   click so VB6 fires the list's Click handler, enabling Open) — see `Win32Controls.ClickListItem`.
+   List items are matched by name or filename-without-extension.
+3. **Calculate raises an info dialog** (e.g. *"Air Chamber Resonances"*, a `#32770` box) that blocks
+   the result chart from opening. The driver dismisses any such box after clicking Calculate.
+4. **After Calculate a Schematic Diagram chart opens** (it replaces the input view). The schematic
+   can't export curve data, so the driver switches it to **Acoustical Power** via the Window menu,
+   then runs File ▸ Export ▸ All Chart Data.
+
+Remaining polish (not blocking): replace the fixed post-Calculate settle delay with explicit
+completion detection; the import list match assumes the record's filename appears in the list.

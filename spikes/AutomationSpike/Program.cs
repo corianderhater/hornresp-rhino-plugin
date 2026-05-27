@@ -2,6 +2,7 @@ using System.Diagnostics;
 using HornrespBridge.Core;
 using HornrespBridge.Core.Automation;
 using HornrespBridge.Core.Config;
+using HornrespBridge.Core.Io;
 using HornrespBridge.Core.Model;
 
 // Standalone Win32 harness for M1a/M1b — drives and probes Hornresp WITHOUT Rhino:
@@ -38,6 +39,15 @@ switch (mode)
         break;
     case "probe":
         Probe(cfg, args);
+        break;
+    case "import":
+        ImportTest(cfg, args);
+        break;
+    case "calc":
+        CalcTest(cfg, args);
+        break;
+    case "genfile":
+        Console.WriteLine(new HornrespImportSerializer().ToImportText(HornrespRecord.Default()));
         break;
     case "form":
         InspectForm(cfg, args);
@@ -143,6 +153,76 @@ void InspectForm(HornrespConfig cfg, string[] cmdArgs)
     foreach (var c in Win32Controls.Enumerate(win.Handle))
         Console.WriteLine($"  [{c.ClassName,-26}] vis={(c.Visible ? "Y" : "n")} " +
                           $"({c.X},{c.Y} {c.Width}x{c.Height}) text='{c.Text}'");
+}
+
+// Import + calculate, then dump windows (with All-Chart-Data-menu flag) and the input form's
+// menu — to see whether/where a result chart window appears after Calculate.
+void CalcTest(HornrespConfig cfg, string[] cmdArgs)
+{
+    string name = cmdArgs.Length > 1 ? cmdArgs[1] : "default_record";
+    string path = Path.Combine(cfg.ImportDir, name + ".txt");
+
+    using var driver = new HornrespAutomationDriver(cfg);
+    driver.LaunchOrAttach();
+    if (File.Exists(path))
+        try { driver.ImportRecord(path); Console.WriteLine("imported"); }
+        catch (Exception ex) { Console.WriteLine("import: " + ex.Message); }
+    try { driver.Calculate(); Console.WriteLine("calculated"); }
+    catch (Exception ex) { Console.WriteLine("calc: " + ex.Message); }
+
+    Thread.Sleep(1200);
+    var proc = Process.GetProcessesByName(HornrespWindowMap.ProcessName).FirstOrDefault(p => !p.HasExited);
+    if (proc == null) { Console.WriteLine("Hornresp exited."); return; }
+
+    Console.WriteLine();
+    Console.WriteLine("Visible windows:");
+    IntPtr input = IntPtr.Zero;
+    foreach (var w in Win32Controls.TopLevelWindowsOfProcess((uint)proc.Id))
+    {
+        if (!w.Visible) continue;
+        bool menu = Win32Menu.HasMenu(w.Handle);
+        bool allChart = menu && Win32Menu.FindCommandId(w.Handle, HornrespWindowMap.AllChartDataMenuPath) >= 0;
+        Console.WriteLine($"  [{w.ClassName,-22}] menu={menu} allChartData={allChart} '{w.Text}'");
+        if (w.Text.Contains("Input Parameters")) input = w.Handle;
+    }
+
+    if (input != IntPtr.Zero)
+    {
+        Console.WriteLine();
+        Console.WriteLine("Input form menu:");
+        Console.WriteLine(Win32Menu.Dump(input));
+    }
+}
+
+// Import an existing file from Hornresp's Import folder via the driver, then report whether an
+// error dialog appeared — isolates import automation from generated-file content.
+void ImportTest(HornrespConfig cfg, string[] cmdArgs)
+{
+    string name = cmdArgs.Length > 1 ? cmdArgs[1] : "default_record";
+    string path = Path.Combine(cfg.ImportDir, name + ".txt");
+    if (!File.Exists(path)) { Console.WriteLine($"Not found: {path}"); return; }
+
+    using var driver = new HornrespAutomationDriver(cfg);
+    driver.LaunchOrAttach();
+    try
+    {
+        driver.ImportRecord(path);
+        Console.WriteLine($"ImportRecord('{name}') returned without throwing.");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"ImportRecord threw: {ex.Message}");
+    }
+
+    Thread.Sleep(1000);
+    var proc = Process.GetProcessesByName(HornrespWindowMap.ProcessName).FirstOrDefault(p => !p.HasExited);
+    if (proc != null)
+    {
+        Console.WriteLine("Visible windows after import:");
+        foreach (var w in Win32Controls.TopLevelWindowsOfProcess((uint)proc.Id))
+            if (w.Visible)
+                Console.WriteLine($"  [{w.ClassName,-22}] '{w.Text}'");
+    }
 }
 
 void Probe(HornrespConfig cfg, string[] cmdArgs)

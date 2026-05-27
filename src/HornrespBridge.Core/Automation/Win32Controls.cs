@@ -60,6 +60,57 @@ public static class Win32Controls
     public static void SetText(IntPtr controlHandle, string text) =>
         NativeMethods.SendMessageW(controlHandle, NativeMethods.WM_SETTEXT, IntPtr.Zero, text);
 
+    /// <summary>Read all strings currently in a list box.</summary>
+    public static List<string> GetListItems(IntPtr listBox)
+    {
+        var items = new List<string>();
+        int count = NativeMethods.SendMessageW(listBox, NativeMethods.LB_GETCOUNT, IntPtr.Zero, IntPtr.Zero).ToInt32();
+        for (int i = 0; i < count; i++)
+        {
+            int len = NativeMethods.SendMessageW(listBox, NativeMethods.LB_GETTEXTLEN, new IntPtr(i), IntPtr.Zero).ToInt32();
+            var sb = new StringBuilder(Math.Max(len + 1, 8));
+            NativeMethods.SendMessageBuf(listBox, NativeMethods.LB_GETTEXT, new IntPtr(i), sb);
+            items.Add(sb.ToString());
+        }
+        return items;
+    }
+
+    /// <summary>
+    /// Select a list-box item matching <paramref name="text"/> (exact or filename-without-extension,
+    /// case-insensitive) and simulate a click so VB6 fires the list's Click handler (which enables the
+    /// "Open" button). Returns false if not found; <paramref name="items"/> always returns the list.
+    /// </summary>
+    public static bool ClickListItem(IntPtr listBox, string text, out IReadOnlyList<string> items)
+    {
+        var list = GetListItems(listBox);
+        items = list;
+
+        int index = -1;
+        for (int i = 0; i < list.Count; i++)
+        {
+            string it = list[i];
+            if (it.Equals(text, StringComparison.OrdinalIgnoreCase) ||
+                Path.GetFileNameWithoutExtension(it).Equals(text, StringComparison.OrdinalIgnoreCase))
+            {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) return false;
+
+        NativeMethods.SendMessageW(listBox, NativeMethods.LB_SETCURSEL, new IntPtr(index), IntPtr.Zero);
+
+        var rect = new NativeMethods.RECT();
+        NativeMethods.SendMessage(listBox, NativeMethods.LB_GETITEMRECT, new IntPtr(index), ref rect);
+        int x = (rect.Left + rect.Right) / 2;
+        int y = (rect.Top + rect.Bottom) / 2;
+        IntPtr lParam = new((y << 16) | (x & 0xFFFF));
+
+        NativeMethods.PostMessageW(listBox, NativeMethods.WM_LBUTTONDOWN, new IntPtr(NativeMethods.MK_LBUTTON), lParam);
+        NativeMethods.PostMessageW(listBox, NativeMethods.WM_LBUTTONUP, IntPtr.Zero, lParam);
+        return true;
+    }
+
     /// <summary>First visible control of the given window class under <paramref name="parent"/>.</summary>
     public static Win32Control? FirstVisibleOfClass(IntPtr parent, string className)
     {

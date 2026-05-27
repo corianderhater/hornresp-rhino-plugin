@@ -4,14 +4,14 @@ A Grasshopper (Rhino 8) plugin that drives the [Hornresp](https://www.hornresp.n
 simulator from a Grasshopper graph: push design values in, run the simulation, and read results back —
 so horn/loudspeaker designs can be swept and optimised parametrically.
 
-> **Status: full pipeline implemented; needs one live end-to-end validation pass.**
-> The plugin builds and loads in Grasshopper; the Core logic is unit-tested (12 tests, incl. parsing
-> the real exported result file); and every step of the Win32 automation has been verified against a
-> live Hornresp v60.10 — find form, post menu commands, click Calculate, and drive Hornresp's custom
-> VB6 export form (proven by exporting a record). The result-curve export path is now known and coded:
-> chart window → `File > Export > All Chart Data` → one file with all curves. **Remaining:** a single
-> end-to-end run in the live app to confirm timing + that the generated record imports cleanly (the
-> Import form is assumed analogous to the verified Export form). See [docs/window-map.md](docs/window-map.md).
+> **Status: working end-to-end against live Hornresp v60.10.**
+> The full chain runs: assemble a record → import into Hornresp → Calculate → export All Chart Data →
+> parse back **533-point SPL / impedance (mag+phase) / phase / displacement curves**. Core logic is
+> unit-tested (12 tests, incl. parsing the real exported result file). The tricky bits are handled —
+> see [docs/window-map.md](docs/window-map.md): the `ID` stamp must be Hornresp's own value (a wrong
+> one crashes the solver), the Import form needs a *list selection* to enable Open, the post-Calculate
+> info dialog is auto-dismissed, and the driver switches the auto-opened Schematic chart to a data
+> chart before exporting. Remaining polish: explicit Calculate-completion detection (vs. a settle delay).
 
 ## Why it works the way it does
 

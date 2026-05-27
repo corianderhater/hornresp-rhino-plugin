@@ -22,6 +22,9 @@ public sealed class HornrespImportSerializer : IRecordSerializer
 {
     public string FileExtension => ".txt";
 
+    /// <summary>The "ID" stamp Hornresp v60.10 writes into exported records (a format/version marker).</summary>
+    private const string FormatId = "55.30";
+
     public string ToImportText(HornrespRecord r)
     {
         var sb = new StringBuilder();
@@ -29,7 +32,10 @@ public sealed class HornrespImportSerializer : IRecordSerializer
         void Line(string s = "") => sb.Append(s).Append("\r\n");
         void KV(string key, string value) => Line($"{key} = {value}");
 
-        Line($"ID = {r.RecordId}.00");
+        // "ID" is a record/format stamp, not a user counter — Hornresp's solver crashes on some values
+        // (e.g. "1.00"). Use the value Hornresp itself writes (captured from v60.10); RecordId is not
+        // emitted here.
+        Line($"ID = {FormatId}");
         Line();
         KV("Comment", r.Comment);
         Line();
@@ -103,24 +109,24 @@ public sealed class HornrespImportSerializer : IRecordSerializer
 
     private static void AppendHornSegments(HornrespRecord r, Action<string, string> kv)
     {
-        // Area ladder S1..S5: S1 = segment0 start, S(k+1) = segment(k) end.
-        var s = new double[5];
-        if (r.Segments.Count > 0) s[0] = r.Segments[0].StartArea;
-        for (int k = 0; k < r.Segments.Count && k < 4; k++) s[k + 1] = r.Segments[k].EndArea;
-
+        // Each segment block lists its own throat/mouth area independently. Used segments chain
+        // (block i throat = block i-1 mouth); UNUSED slots reset to 0 — matching Hornresp's own
+        // export (e.g. "S3 = 2400.00" for the last used segment, then "S3 = 0.00" for the next).
+        int count = r.Segments.Count;
         for (int i = 0; i < 4; i++)
         {
             int a = i + 1, b = i + 2;
-            kv($"S{a}", Fmt(s[i]));
-            kv($"S{b}", Fmt(s[i + 1]));
+            bool active = i < count;
 
-            bool active = i < r.Segments.Count;
+            double throat = active ? (i == 0 ? r.Segments[0].StartArea : r.Segments[i - 1].EndArea) : 0;
+            double mouth = active ? r.Segments[i].EndArea : 0;
+            kv($"S{a}", Fmt(throat));
+            kv($"S{b}", Fmt(mouth));
+
+            // The length line's key is the flare-shape token for a used segment, else the plain "L".
             string lengthKey = active ? r.Segments[i].Shape.ToString() : $"L{a}{b}";
-            double length = active ? r.Segments[i].Length : 0;
-            double flare = active ? r.Segments[i].Flare : 0;
-
-            kv(lengthKey, Fmt(length));
-            kv($"F{a}{b}", Fmt(flare));
+            kv(lengthKey, Fmt(active ? r.Segments[i].Length : 0));
+            kv($"F{a}{b}", Fmt(active ? r.Segments[i].Flare : 0));
         }
     }
 
