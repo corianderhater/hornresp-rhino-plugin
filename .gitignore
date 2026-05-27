@@ -1,0 +1,30 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.user
+*.suo
+*.userprefs
+
+# Rhino / Grasshopper
+*.gha
+*.rhl
+
+# Yak packages
+*.yak
+
+# IDE
+.vs/
+.vscode/
+*.DotSettings.user
+
+# NuGet
+*.nupkg
+packages/
+
+# OS
+Thumbs.db
+.DS_Store

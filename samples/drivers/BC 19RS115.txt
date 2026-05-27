@@ -1,0 +1,21 @@
+BC 19RS115
+
+Sd=1450.0
+Bl=42.0
+Cms=68.0E-06
+Rms=13.14
+Mmd=409.3
+Le=4.1
+Re=4.6
+Pmax=4000
+Xmax=23.5
+Re'=0.00
+Leb=0.00
+Le=0.00
+Ke=0.00
+Rss=0.00
+Rms=0.00
+Ams=0.00
+LossyLe=0
+SemiInductance=0
+Damping=0

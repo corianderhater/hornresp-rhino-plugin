@@ -1,0 +1,21 @@
+Beyma 18QLEX1600Fe
+
+Sd=1255.0
+Bl=36.4
+Cms=88.0E-06
+Rms=9.3
+Mmd=292.5
+Le=3.9
+Re=5.3
+Pmax=3200
+Xmax=13.0
+Re'=0.00
+Leb=0.00
+Le=0.00
+Ke=0.00
+Rss=0.00
+Rms=0.00
+Ams=0.00
+LossyLe=0
+SemiInductance=0
+Damping=0

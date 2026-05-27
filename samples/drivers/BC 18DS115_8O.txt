@@ -1,0 +1,21 @@
+BC 18DS115_8O
+
+Sd=1210.0
+Bl=39.0
+Cms=83.0E-06
+Rms=14.47
+Mmd=300.8
+Le=3.85
+Re=5.0
+Pmax=3400
+Xmax=16.5
+Re'=0.00
+Leb=0.00
+Le=0.00
+Ke=0.00
+Rss=0.00
+Rms=0.00
+Ams=0.00
+LossyLe=0
+SemiInductance=0
+Damping=0

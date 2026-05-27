@@ -1,0 +1,21 @@
+PrecisionDevices PD.1845-2N
+
+Sd=1154.0
+Bl=27.0
+Cms=83.0E-06
+Rms=4.07
+Mmd=221.5
+Le=3.1
+Re=5.2
+Pmax=3600
+Xmax=18.0
+Re'=0.00
+Leb=0.00
+Le=0.00
+Ke=0.00
+Rss=0.00
+Rms=0.00
+Ams=0.00
+LossyLe=0
+SemiInductance=0
+Damping=0

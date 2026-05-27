@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>HornrespBridge.GH</RootNamespace>
+    <AssemblyName>HornrespBridge.GH</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+
+    <!-- Rhino 8 plugin packaging -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <TargetExt>.gha</TargetExt>
+    <NoWarn>NU1701</NoWarn>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Pulls RhinoCommon + GH_IO. Rhino supplies these at runtime, so don't ship them. -->
+    <PackageReference Include="Grasshopper" Version="8.*" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HornrespBridge.Core\HornrespBridge.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Fast local iteration: drop the .gha + all its private deps into the GH libraries folder.
+       RhinoCommon/Grasshopper are kept out of TargetDir by ExcludeAssets=runtime, so copying every
+       output assembly is safe and avoids missing a transitive FlaUI dependency. -->
+  <Target Name="CopyGhaToGrasshopper" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
+    <PropertyGroup>
+      <GhDeployDir>$(APPDATA)\Grasshopper\Libraries\HornrespBridge</GhDeployDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(GhDeployDir)" />
+    <ItemGroup>
+      <DeployFiles Include="$(TargetDir)*.dll" />
+      <DeployFiles Include="$(TargetDir)*.gha" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(GhDeployDir)"
+          SkipUnchangedFiles="true" ContinueOnError="true" />
+  </Target>
+
+</Project>

@@ -1,0 +1,21 @@
+BC 18SW115_8O
+
+Sd=1210.0
+Bl=30.3
+Cms=90.0E-06
+Rms=9.87
+Mmd=245.8
+Le=1.9
+Re=5.3
+Pmax=3400
+Xmax=14.0
+Re'=0.00
+Leb=0.00
+Le=0.00
+Ke=0.00
+Rss=0.00
+Rms=0.00
+Ams=0.00
+LossyLe=0
+SemiInductance=0
+Damping=0

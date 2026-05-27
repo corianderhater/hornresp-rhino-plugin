@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/hornresps/Hornresp/Drivers/**)",
+      "Read(//c/hornresps/Hornresp/Data/**)",
+      "Read(//c/hornresps/Hornresp/Import/**)",
+      "Read(//c/hornresps/Hornresp/Export/**)",
+      "PowerShell(dotnet restore HornrespBridge.sln 2>&1)",
+      "PowerShell(dotnet build src/HornrespBridge.Core/HornrespBridge.Core.csproj -c Debug --nologo 2>&1)",
+      "PowerShell(dotnet test tests/HornrespBridge.Core.Tests/HornrespBridge.Core.Tests.csproj --nologo 2>&1)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "PowerShell(dotnet build HornrespBridge.sln -c Debug --nologo 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- inspect 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- menu 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- children 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- windows 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- exportrecord 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- probe 126 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- form Export 2>&1)",
+      "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- capturefmt 2>&1)",
+      "PowerShell(dotnet test HornrespBridge.sln --nologo 2>&1)"
+    ],
+    "additionalDirectories": [
+      "C:\\hornresps\\Hornresp\\Export"
+    ]
+  }
+}

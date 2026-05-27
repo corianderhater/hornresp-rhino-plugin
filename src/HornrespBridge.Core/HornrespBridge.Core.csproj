@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>HornrespBridge.Core</RootNamespace>
+    <AssemblyName>HornrespBridge.Core</AssemblyName>
+  </PropertyGroup>
+
+  <!-- No external packages: Hornresp is a VB6 app with no UI Automation surface, so it is driven
+       entirely through the Win32 API (P/Invoke in Automation/NativeMethods.cs). -->
+
+</Project>
