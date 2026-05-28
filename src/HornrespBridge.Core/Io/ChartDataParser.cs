@@ -14,13 +14,16 @@ namespace HornrespBridge.Core.Io;
 /// </summary>
 public static class ChartDataParser
 {
-    // ExportType → (magnitude column header, optional phase column header).
+    // ExportType → (magnitude column header, optional phase column header). Order doesn't matter —
+    // each entry is matched against the file's actual columns by header text.
     private static readonly (ExportType Type, string Magnitude, string? Phase)[] ColumnMap =
     {
-        (ExportType.Spl,          "SPL (dB)",  "CPhase (deg)"),
-        (ExportType.Impedance,    "Ze (ohms)", "ZePhase (deg)"),
-        (ExportType.Phase,        "CPhase (deg)", null),
-        (ExportType.Displacement, "Xd (mm)",   null),
+        (ExportType.Spl,                 "SPL (dB)",     "CPhase (deg)"),
+        (ExportType.Impedance,           "Ze (ohms)",    "ZePhase (deg)"),
+        (ExportType.Phase,               "CPhase (deg)", null),
+        (ExportType.Displacement,        "Xd (mm)",      null),
+        (ExportType.AcousticalImpedance, "Za (norm)",    null),
+        (ExportType.GroupDelay,          "Delay (msec)", null),
     };
 
     public static ResultSet ParseFile(string path) => Parse(File.ReadAllLines(path));

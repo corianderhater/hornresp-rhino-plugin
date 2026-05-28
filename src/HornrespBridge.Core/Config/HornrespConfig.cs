@@ -21,10 +21,22 @@ public sealed class HornrespConfig
     public string ExportDir { get; set; } = "";
     public string WorkingDir { get; set; } = "";
 
+    /// <summary>
+    /// File name (no extension, no path) of a Hornresp data file pre-populated with a Tapped-Horn
+    /// record. The TH simulation path opens this file via Hornresp's "File &gt; Open Data File" form;
+    /// the user is responsible for keeping it in Hornresp's own Data folder (the only folder that
+    /// form lists). The first record after the default OD entry is expected to be the TH skeleton.
+    /// </summary>
+    public string TappedHornDatName { get; set; } = "aatap";
+
     /// <summary>Overall budget for a single launch→import→calculate→export→parse run.</summary>
     public int TimeoutMs { get; set; } = 90_000;
 
-    /// <summary>Kill Hornresp on dispose only if this session launched it.</summary>
+    /// <summary>
+    /// Kill the Hornresp process when the session disposes. Off by default: subsequent simulations
+    /// reuse the running instance by navigating back to Input Parameters, clicking <c>Add</c>, and
+    /// pushing the new values — avoiding the multi-second Hornresp launch each iteration.
+    /// </summary>
     public bool KillOnDispose { get; set; } = false;
 
     [JsonIgnore]

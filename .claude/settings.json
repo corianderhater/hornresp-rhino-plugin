@@ -32,7 +32,19 @@
       "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- genfile 2>&1)",
       "PowerShell(dotnet run --project spikes/AutomationSpike -c Debug -- calc hrbridge1 2>&1)",
       "Bash(git add *)",
-      "Bash(git commit -m ' *)"
+      "Bash(git commit -m ' *)",
+      "Read(//c/Program Files/Rhino 8/System/**)",
+      "Read(//c/Program Files/**)",
+      "Bash(dotnet build *)",
+      "Bash(dotnet test *)",
+      "Bash(rm -rf \"/c/Users/pawel/AppData/Roaming/Grasshopper/Libraries/HornrespBridge/\")",
+      "Read(//c/Users/pawel/AppData/Roaming/Grasshopper/Libraries//**)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(dotnet restore *)",
+      "PowerShell($ErrorActionPreference = 'Stop'; $url = 'https://cdn.plot.ly/plotly-basic-2.35.2.min.js'; $out = 'src\\\\HornrespBridge.GH\\\\Assets\\\\plotly-basic.min.js'; Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing; \\(Get-Item $out\\).Length)",
+      "PowerShell(Add-Type -AssemblyName 'System.Reflection'; $asm = [System.Reflection.Assembly]::LoadFrom\\('c:\\\\Users\\\\pawel\\\\Documents\\\\github\\\\hornresp-rhino-plugin\\\\src\\\\HornrespBridge.GH\\\\bin\\\\Debug\\\\HornrespBridge.GH.gha'\\); $asm.GetManifestResourceNames\\(\\))",
+      "Bash(git ls-remote *)",
+      "Bash(echo \"exit=$?\")"
     ],
     "additionalDirectories": [
       "C:\\hornresps\\Hornresp\\Export",

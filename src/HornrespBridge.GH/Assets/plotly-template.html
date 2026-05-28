@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', sans-serif; background: #fff; }
+  #toolbar { display: flex; align-items: center; padding: 6px 10px; background: #f5f5f5; border-bottom: 1px solid #d0d0d0; gap: 4px; user-select: none; }
+  .tab { padding: 6px 14px; cursor: pointer; border: 1px solid transparent; border-radius: 4px; color: #444; }
+  .tab:hover { background: #e8e8e8; }
+  .tab.active { background: #fff; border-color: #c0c0c0; color: #1f77b4; font-weight: 600; }
+  #chart { width: 100%; height: calc(100% - 38px); }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <div class="tab active" data-type="spl">SPL</div>
+  <div class="tab" data-type="impedance">Impedance</div>
+  <div class="tab" data-type="phase">Phase</div>
+  <div class="tab" data-type="displacement">Displacement</div>
+</div>
+<div id="chart"></div>
+<script>__PLOTLY_JS__</script>
+<script>
+  const tabDefs = {
+    spl:          { yLabel: 'SPL (dB)' },
+    impedance:    { yLabel: 'Impedance (Ω)' },
+    phase:        { yLabel: 'Phase (°)' },
+    displacement: { yLabel: 'Displacement (mm)' },
+  };
+  let currentType = 'spl';
+  let allSeries = [];
+
+  function buildTraces() {
+    const traces = [];
+    for (const s of allSeries) {
+      const c = s[currentType];
+      if (!c || !c.f || c.f.length === 0) continue;
+      traces.push({
+        x: c.f,
+        y: c.y,
+        name: s.name,
+        mode: 'lines',
+        type: 'scatter',
+        line: { width: 2 },
+        hovertemplate: '<b>%{fullData.name}</b><br>f = %{x:.1f} Hz<br>y = %{y:.3f}<extra></extra>',
+      });
+    }
+    return traces;
+  }
+
+  function buildLayout() {
+    return {
+      margin: { t: 24, r: 24, b: 56, l: 70 },
+      xaxis: {
+        title: { text: 'Frequency (Hz)' },
+        type: 'log',
+        showgrid: true,
+        gridcolor: '#e8e8e8',
+      },
+      yaxis: {
+        title: { text: tabDefs[currentType].yLabel },
+        showgrid: true,
+        gridcolor: '#e8e8e8',
+      },
+      hovermode: 'closest',
+      legend: { orientation: 'h', y: -0.18 },
+      paper_bgcolor: '#fff',
+      plot_bgcolor: '#fff',
+    };
+  }
+
+  const config = {
+    responsive: true,
+    displaylogo: false,
+    modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+    toImageButtonOptions: { format: 'png', filename: 'hornresp', scale: 2 },
+  };
+
+  function render() {
+    Plotly.react('chart', buildTraces(), buildLayout(), config);
+  }
+
+  document.querySelectorAll('.tab').forEach(t => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      currentType = t.dataset.type;
+      render();
+    });
+  });
+
+  // Called from C# via ExecuteScriptAsync. `payload` is the array of series.
+  window.updateChart = function(payload) {
+    allSeries = payload || [];
+    render();
+  };
+
+  // Initial empty plot so the axes/log scale are visible before data lands.
+  Plotly.newPlot('chart', [], buildLayout(), config);
+</script>
+</body>
+</html>

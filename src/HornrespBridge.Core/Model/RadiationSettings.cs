@@ -20,5 +20,12 @@ public sealed class RadiationSettings
     /// <summary>Number of identical drivers in the configuration.</summary>
     public int Nd { get; init; } = 1;
 
+    /// <summary>
+    /// "Fta" — the rightmost textbox in the radiation row when the system type is Tapped Horn
+    /// (in OD mode the same slot is labelled "Cir"). Tapped-horn throat absorption coefficient.
+    /// Ignored on the OD path; pushed to the form on the TH path.
+    /// </summary>
+    public double Fta { get; init; }
+
     public static RadiationSettings Default() => new();
 }

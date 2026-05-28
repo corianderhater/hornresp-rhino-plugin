@@ -29,6 +29,27 @@ public static class HornrespWindowMap
     /// <summary>Caption of the Calculate command button on the input-parameters form.</summary>
     public const string CalculateButtonText = "Calculate";
 
+    /// <summary>Caption of the &amp;Next button on the input-parameters form — advances to the next record.</summary>
+    public const string NextButtonText = "Next";
+
+    /// <summary>Caption of the &amp;Add button on the input-parameters form — creates a new record copying the current values.</summary>
+    public const string AddButtonText = "Add";
+
+    /// <summary>VB6 class of the textbox controls on the input form (the parameter grid + comment field).</summary>
+    public const string TextBoxClassName = "ThunderRT6TextBox";
+
+    /// <summary>VB6 class of the picture-box canvas that backs the input form.</summary>
+    public const string PictureBoxClassName = "ThunderRT6PictureBoxDC";
+
+    /// <summary>
+    /// Menu text path to File &gt; Open… (loads a Hornresp .dat database). The menu item reads
+    /// "Open…"; <see cref="Win32Menu.FindCommandId"/> strips the trailing ellipsis, so we use "Open".
+    /// </summary>
+    public static readonly string[] OpenDataFileMenuPath = { "File", "Open" };
+
+    /// <summary>Title of the "Open Data File" VB6 form (listbox + name field + Open button).</summary>
+    public const string OpenDataFileFormTitle = "Open Data File";
+
     /// <summary>Menu text path to File &gt; Import &gt; Hornresp Record (verified command id 17).</summary>
     public static readonly string[] ImportRecordMenuPath = { "File", "Import", "Hornresp Record" };
 
@@ -47,6 +68,13 @@ public static class HornrespWindowMap
 
     /// <summary>Input-form Window menu entry that opens the Acoustical Power chart (post-Calculate).</summary>
     public static readonly string[] AcousticalPowerWindowMenuPath = { "Window", "Acoustical Power" };
+
+    /// <summary>
+    /// Window menu entry that brings the Input Parameters form to the foreground. Available on every
+    /// Hornresp top-level window — used after a previous simulation left a chart window active and
+    /// the Input Parameters form behind / hidden.
+    /// </summary>
+    public static readonly string[] InputParametersWindowMenuPath = { "Window", "Input Parameters" };
 
     /// <summary>Title of the input-parameters form (excluded when locating a chart window).</summary>
     public const string InputFormTitle = "Input Parameters";

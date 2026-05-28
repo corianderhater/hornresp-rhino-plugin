@@ -8,28 +8,56 @@ using HornrespBridge.GH.Types;
 namespace HornrespBridge.GH.Components;
 
 /// <summary>
-/// Runs a full Hornresp simulation for a record: write import file → drive Hornresp (import →
-/// calculate → export) → parse results.
+/// Runs a full Hornresp simulation: write import file (OD) or open the TH skeleton .dat (TH) →
+/// drive Hornresp → parse results.
 ///
-/// <para>Gated by a <c>Run</c> toggle and cached by an input signature, so it only launches Hornresp
-/// when <c>Run</c> is true AND the inputs changed since the last run; otherwise it returns the last
-/// result. v1 runs synchronously on the solver thread (the GUI is briefly busy during automation).
-/// Upgrading to an async component is a localized change — <see cref="HornrespSession.RunAsync"/>
-/// already exists.</para>
+/// <para>Truly non-blocking: the solver thread kicks off a worker on the thread pool and returns
+/// immediately. When the worker completes (or throws), it requests a re-solve via
+/// <see cref="GH_Document.ScheduleSolution"/>, and this component picks up the result on that next
+/// pass. The Rhino/Grasshopper UI stays responsive even if Hornresp hangs or crashes — the long
+/// timeouts in the automation layer no longer freeze the front end.</para>
+///
+/// <para>Why not <see cref="GH_TaskCapableComponent{T}"/>: that base class blocks the solver until
+/// every task completes — fine for parallel CPU work, but defeats UI responsiveness when a single
+/// task can wait 90 s for a missing Hornresp window.</para>
 /// </summary>
 public sealed class GH_HornrespSimulate : GH_Component
 {
+    /// <summary>Worker output — Results + accumulated progress log + any error.</summary>
+    private sealed class SimResult
+    {
+        public ResultSet? Results;
+        public List<string> Log = new();
+        public string? Error;
+        public string? Signature;
+    }
+
     private static readonly ExportType[] AllExports =
-        { ExportType.Spl, ExportType.Impedance, ExportType.Phase, ExportType.Displacement };
+    {
+        ExportType.AcousticalImpedance,
+        ExportType.Spl,           // Acoustical Power
+        ExportType.Impedance,     // Electrical Impedance
+        ExportType.Displacement,
+        ExportType.Phase,
+        ExportType.GroupDelay,
+    };
 
     private readonly HornrespImportSerializer _serializer = new();
+
+    // Last successful result — survives idle solves so the component keeps showing curves.
     private string? _lastSignature;
     private ResultSet? _lastResult;
 
+    // Cross-thread fields — read/write only under _lock.
+    private readonly object _lock = new();
+    private bool _isRunning;
+    private SimResult? _pendingResult;
+
     public GH_HornrespSimulate()
         : base("Simulate (Hornresp)", "HrSim",
-               "Drive Hornresp to simulate a record and read back the exported result curves. " +
-               "Set Run = true to launch; results are cached until inputs change.",
+               "Drive Hornresp to simulate a record and read back the result curves. " +
+               "Set Run = true to launch. Runs on a background thread — Rhino/GH stay responsive. " +
+               "Results are cached until inputs change.",
                "Hornresp", "Solve")
     {
     }
@@ -57,6 +85,39 @@ public sealed class GH_HornrespSimulate : GH_Component
 
     protected override void SolveInstance(IGH_DataAccess DA)
     {
+        // ── 1. Pick up a result from a worker that completed since the last solve.
+        SimResult? pending;
+        bool running;
+        lock (_lock)
+        {
+            pending = _pendingResult;
+            _pendingResult = null;
+            running = _isRunning;
+        }
+
+        if (pending != null)
+        {
+            if (pending.Error != null)
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, $"Simulation failed: {pending.Error}");
+
+            if (pending.Results != null)
+            {
+                _lastResult = pending.Results;
+                _lastSignature = pending.Signature;
+            }
+
+            EmitOutputs(DA, pending.Results ?? _lastResult, pending.Log);
+            return;
+        }
+
+        // ── 2. Solver fires again while a worker is still running — emit cached + status.
+        if (running)
+        {
+            EmitOutputs(DA, _lastResult, new[] { "Simulation running in background…" });
+            return;
+        }
+
+        // ── 3. No worker active — normal solve: check inputs, decide whether to kick one off.
         GH_HornrespRecordGoo? recGoo = null;
         if (!DA.GetData(0, ref recGoo) || recGoo?.Value is not { } record)
             return;
@@ -78,7 +139,12 @@ public sealed class GH_HornrespSimulate : GH_Component
 
         if (!run)
         {
-            EmitCached(DA, "Idle — set Run = true to simulate.");
+            EmitOutputs(DA, _lastResult, new[]
+            {
+                _lastResult != null
+                    ? "Idle — set Run = true to simulate. (showing cached result)"
+                    : "Idle — set Run = true to simulate.",
+            });
             return;
         }
 
@@ -86,43 +152,70 @@ public sealed class GH_HornrespSimulate : GH_Component
         {
             AddRuntimeMessage(GH_RuntimeMessageLevel.Error,
                 $"Hornresp not found at '{cfg.ExePath}'. Wire in a Hornresp Config component to set the path.");
+            EmitOutputs(DA, _lastResult, new[] { $"Hornresp not found at '{cfg.ExePath}'." });
             return;
         }
 
         if (signature == _lastSignature && _lastResult != null)
         {
-            EmitCached(DA, "Up to date — inputs unchanged since last run.");
+            EmitOutputs(DA, _lastResult, new[] { "Up to date — inputs unchanged since last run." });
             return;
         }
 
-        var log = new List<string>();
-        try
-        {
-            var session = new HornrespSession(cfg, _serializer);
-            var result = session.Run(record, exportTypes,
-                progress: (msg, frac) => log.Add($"[{frac,4:P0}] {msg}"));
+        // ── 4. Kick off the worker on the thread pool. Capture every input into locals first —
+        //      never touch DA or component state from inside Task.Run.
+        var doc = OnPingDocument();
+        var recordSnapshot = record;
+        var cfgSnapshot = cfg;
+        var exportsSnapshot = exportTypes;
+        var serializerSnapshot = _serializer;
 
-            _lastResult = result;
-            _lastSignature = signature;
-            DA.SetData(0, new GH_HornrespResultGoo(result));
-            DA.SetDataList(1, log);
-        }
-        catch (Exception ex)
+        lock (_lock) { _isRunning = true; }
+
+        Task.Run(() =>
         {
-            log.Add($"ERROR: {ex.Message}");
-            AddRuntimeMessage(GH_RuntimeMessageLevel.Error, $"Simulation failed: {ex.Message}");
-            DA.SetDataList(1, log);
-        }
+            var log = new List<string>();
+            SimResult result;
+            try
+            {
+                var session = new HornrespSession(cfgSnapshot, serializerSnapshot);
+                var sets = session.Run(recordSnapshot, exportsSnapshot,
+                    progress: (msg, frac) => log.Add($"[{frac,4:P0}] {msg}"));
+                result = new SimResult { Results = sets, Log = log, Signature = signature };
+            }
+            catch (Exception ex)
+            {
+                log.Add($"ERROR: {ex.Message}");
+                result = new SimResult { Error = ex.Message, Log = log };
+            }
+
+            lock (_lock)
+            {
+                _pendingResult = result;
+                _isRunning = false;
+            }
+
+            // Ask Grasshopper to re-solve us on the UI thread; that's where we'll pick up the
+            // result. ScheduleSolution swallows the call if the document is closing, so the
+            // worker can't crash on shutdown.
+            try
+            {
+                doc?.ScheduleSolution(5, _ => ExpireSolution(false));
+            }
+            catch
+            {
+                // Document or component gone — nothing to report.
+            }
+        });
+
+        EmitOutputs(DA, _lastResult, new[] { "Starting simulation in background…" });
     }
 
-    private void EmitCached(IGH_DataAccess DA, string status)
+    private static void EmitOutputs(IGH_DataAccess DA, ResultSet? result, IEnumerable<string> log)
     {
-        if (_lastResult != null)
-            DA.SetData(0, new GH_HornrespResultGoo(_lastResult));
-        DA.SetDataList(1, new[]
-        {
-            _lastResult != null ? status + " (showing cached result)" : status,
-        });
+        if (result != null)
+            DA.SetData(0, new GH_HornrespResultGoo(result));
+        DA.SetDataList(1, log);
     }
 
     private static List<ExportType> ResolveExports(IReadOnlyList<string> names, out List<string> unknown)
@@ -150,10 +243,18 @@ public sealed class GH_HornrespSimulate : GH_Component
     {
         switch (s.Trim().ToLowerInvariant())
         {
-            case "spl": type = ExportType.Spl; return true;
-            case "impedance" or "z" or "ze": type = ExportType.Impedance; return true;
-            case "phase": type = ExportType.Phase; return true;
-            case "displacement" or "x": type = ExportType.Displacement; return true;
+            case "spl" or "acoustical power" or "power":
+                type = ExportType.Spl; return true;
+            case "impedance" or "z" or "ze" or "electrical impedance":
+                type = ExportType.Impedance; return true;
+            case "phase" or "phase response":
+                type = ExportType.Phase; return true;
+            case "displacement" or "x" or "xd" or "diaphragm displacement":
+                type = ExportType.Displacement; return true;
+            case "acoustical impedance" or "za":
+                type = ExportType.AcousticalImpedance; return true;
+            case "group delay" or "delay":
+                type = ExportType.GroupDelay; return true;
             default: type = default; return false;
         }
     }
@@ -161,6 +262,8 @@ public sealed class GH_HornrespSimulate : GH_Component
     private string BuildSignature(HornrespRecord record, IReadOnlyList<ExportType> exports, HornrespConfig cfg) =>
         string.Join("|",
             _serializer.ToImportText(record),
+            record.SystemType,
+            record.TappedHornTemplate,
             string.Join(",", exports),
-            cfg.ExePath, cfg.ImportDir, cfg.ExportDir);
+            cfg.ExePath, cfg.ImportDir, cfg.ExportDir, cfg.TappedHornDatName);
 }

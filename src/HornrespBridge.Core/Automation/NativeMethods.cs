@@ -103,6 +103,7 @@ internal static class NativeMethods
     internal const uint WM_LBUTTONDOWN = 0x0201;
     internal const uint WM_LBUTTONUP = 0x0202;
     internal const int MK_LBUTTON = 0x0001;
+    internal const uint WM_LBUTTONDBLCLK = 0x0203;
 
     internal const int SW_RESTORE = 9;
     internal const int SW_SHOW = 5;

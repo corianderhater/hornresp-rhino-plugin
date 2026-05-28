@@ -60,19 +60,56 @@ public sealed class HornrespSession
             // Alphanumeric names only — Hornresp's export form rejects some characters.
             string guid8 = Guid.NewGuid().ToString("N")[..8];
 
-            progress("Writing record", 0.05);
-            string importPath = Path.Combine(
-                _config.ImportDir, $"hrbridge{record.RecordId}{_serializer.FileExtension}");
-            _serializer.WriteFile(record, importPath);
-
             using var driver = _driverFactory(_config);
 
             progress("Launching Hornresp", 0.15);
             driver.LaunchOrAttach();
             cancellationToken.ThrowIfCancellationRequested();
 
-            progress("Importing record", 0.30);
-            driver.ImportRecord(importPath);
+            // OD path: text-import (encodes the whole record in one go).
+            // TH path: load a skeleton .dat that already has TH selected, navigate to the TH
+            // record, then push parameters into the on-form textboxes. Hornresp's text Import
+            // format does not encode the system-type selector, and the UI cycle that does
+            // (double-clicking the painted "Nd" label) can't be driven reliably by message-posting.
+            if (record.SystemType == SystemType.Od)
+            {
+                progress("Writing record", 0.20);
+                string importPath = Path.Combine(
+                    _config.ImportDir, $"hrbridge{record.RecordId}{_serializer.FileExtension}");
+                _serializer.WriteFile(record, importPath);
+
+                progress("Importing record", 0.30);
+                driver.ImportRecord(importPath);
+            }
+            else
+            {
+                // Prefer the per-record template (set on the canvas); fall back to the config default.
+                string template = string.IsNullOrWhiteSpace(record.TappedHornTemplate)
+                    ? _config.TappedHornDatName
+                    : record.TappedHornTemplate;
+
+                // First simulation in this Hornresp session: load the skeleton and navigate to the
+                // TH record. Subsequent runs reuse whatever records are already in memory — they
+                // just click Add to make a fresh one. The title-bar check is the cheap "are we
+                // already set up?" probe.
+                if (!driver.IsTemplateLoaded(template))
+                {
+                    progress($"Opening Tapped-Horn skeleton ({template}.dat)", 0.22);
+                    driver.OpenDataFile(template);
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    progress("Navigating to TH record", 0.28);
+                    driver.NavigateNext(1);
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                progress("Adding a fresh record", 0.32);
+                driver.ClickAdd();
+                cancellationToken.ThrowIfCancellationRequested();
+
+                progress("Pushing parameters", 0.36);
+                driver.PushParameters(record);
+            }
             cancellationToken.ThrowIfCancellationRequested();
 
             progress("Calculating", 0.45);

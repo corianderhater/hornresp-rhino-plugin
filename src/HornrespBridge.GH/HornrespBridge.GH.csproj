@@ -5,6 +5,7 @@
     <RootNamespace>HornrespBridge.GH</RootNamespace>
     <AssemblyName>HornrespBridge.GH</AssemblyName>
     <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
 
     <!-- Rhino 8 plugin packaging -->
     <EnableDynamicLoading>true</EnableDynamicLoading>
@@ -17,25 +18,37 @@
   <ItemGroup>
     <!-- Pulls RhinoCommon + GH_IO. Rhino supplies these at runtime, so don't ship them. -->
     <PackageReference Include="Grasshopper" Version="8.*" ExcludeAssets="runtime" />
+    <!-- Interactive WPF charting for the result preview window (tabs per ExportType, hover crosshair). -->
+    <PackageReference Include="ScottPlot.WPF" Version="5.*" />
+    <!-- Embedded Chromium for the plotly.js preview window. Native WebView2Loader.dll lands in
+         runtimes\win-x64\native\ and is flattened next to the .gha by the target below. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\HornrespBridge.Core\HornrespBridge.Core.csproj" />
   </ItemGroup>
 
-  <!-- Fast local iteration: drop the .gha + all its private deps into the GH libraries folder.
-       RhinoCommon/Grasshopper are kept out of TargetDir by ExcludeAssets=runtime, so copying every
-       output assembly is safe and avoids missing a transitive FlaUI dependency. -->
-  <Target Name="CopyGhaToGrasshopper" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
-    <PropertyGroup>
-      <GhDeployDir>$(APPDATA)\Grasshopper\Libraries\HornrespBridge</GhDeployDir>
-    </PropertyGroup>
-    <MakeDir Directories="$(GhDeployDir)" />
+  <!-- plotly-basic.min.js (~1 MB) and the HTML chrome that hosts it are embedded so the .gha is
+       fully self-contained — no internet, no temp files, no extra deploy steps. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\plotly-basic.min.js" />
+    <EmbeddedResource Include="Assets\plotly-template.html" />
+  </ItemGroup>
+
+  <!-- No deploy copy: Rhino is configured to load the .gha directly from $(TargetDir)
+       (bin\Debug). Loading from one place keeps hot reload coherent and avoids the stale-copy
+       trap where Rhino loads an older .gha from %APPDATA%\Grasshopper\Libraries. -->
+
+  <!-- ScottPlot.WPF transitively depends on SkiaSharp/HarfBuzzSharp, whose native DLLs land at
+       $(TargetDir)\runtimes\win-x64\native\. Rhino's .gha loader doesn't walk that subtree, so
+       libSkiaSharp.dll fails to load with DllNotFoundException at first use. Copy the win-x64
+       native DLLs flat next to the .gha so the standard PInvoke search finds them. -->
+  <Target Name="FlattenWinX64NativeRuntime" AfterTargets="Build">
     <ItemGroup>
-      <DeployFiles Include="$(TargetDir)*.dll" />
-      <DeployFiles Include="$(TargetDir)*.gha" />
+      <_WinX64Native Include="$(TargetDir)runtimes\win-x64\native\*.dll" />
     </ItemGroup>
-    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(GhDeployDir)"
+    <Copy SourceFiles="@(_WinX64Native)" DestinationFolder="$(TargetDir)"
           SkipUnchangedFiles="true" ContinueOnError="true" />
   </Target>
 

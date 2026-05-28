@@ -11,6 +11,19 @@ public sealed class HornrespRecord
 
     public string Comment { get; init; } = "Untitled";
 
+    /// <summary>
+    /// Loudspeaker topology. The text Import file always loads as <see cref="Model.SystemType.Od"/>;
+    /// non-OD records are reached by opening a skeleton .dat (see <see cref="TappedHornTemplate"/>).
+    /// </summary>
+    public SystemType SystemType { get; init; } = SystemType.Od;
+
+    /// <summary>
+    /// File name (no extension, no path) of the Hornresp .dat database to open on the Tapped-Horn
+    /// path. The file must live in Hornresp's own Data folder (the only place its File &gt; Open
+    /// form lists files from). Ignored when <see cref="SystemType"/> is OD.
+    /// </summary>
+    public string TappedHornTemplate { get; init; } = "";
+
     public DriverParameters Driver { get; init; } = DriverParameters.Default();
 
     /// <summary>Horn segments, throat-to-mouth (up to four).</summary>
@@ -55,6 +68,8 @@ public sealed class HornrespRecord
     {
         public int RecordId;
         public string Comment;
+        public SystemType SystemType;
+        public string TappedHornTemplate;
         public DriverParameters Driver;
         public List<HornSegment> Segments;
         public ChamberParameters Chamber;
@@ -65,6 +80,8 @@ public sealed class HornrespRecord
             from ??= Default();
             RecordId = from.RecordId;
             Comment = from.Comment;
+            SystemType = from.SystemType;
+            TappedHornTemplate = from.TappedHornTemplate;
             Driver = from.Driver;
             Segments = from.Segments.ToList();
             Chamber = from.Chamber;
@@ -75,6 +92,8 @@ public sealed class HornrespRecord
         {
             RecordId = RecordId,
             Comment = Comment,
+            SystemType = SystemType,
+            TappedHornTemplate = TappedHornTemplate,
             Driver = Driver,
             Segments = Segments.ToArray(),
             Chamber = Chamber,

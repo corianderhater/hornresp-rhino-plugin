@@ -111,6 +111,37 @@ public static class Win32Controls
         return true;
     }
 
+    /// <summary>
+    /// Post a synthetic double-click to a control: down → up → dbl-click → up, the sequence the
+    /// window manager itself sends on a real mouse double-click. VB6 labels (ThunderRT6Label) receive
+    /// double-clicks this way; <c>BM_CLICK</c> alone is button-only and is silently ignored.
+    /// </summary>
+    public static void DoubleClick(IntPtr controlHandle) => DoubleClickAt(controlHandle, 5, 5);
+
+    /// <summary>
+    /// Post a double-click at specific client-coordinates of a control. Use this when the
+    /// "control" is a VB6 picture box that paints multiple hit-regions directly onto its canvas
+    /// (e.g. Hornresp's input form, where labels like Nd/TH are drawn, not real HWNDs).
+    /// </summary>
+    public static void DoubleClickAt(IntPtr controlHandle, int clientX, int clientY)
+    {
+        IntPtr lParam = new((clientY << 16) | (clientX & 0xFFFF));
+        NativeMethods.PostMessageW(controlHandle, NativeMethods.WM_LBUTTONDOWN,    new IntPtr(NativeMethods.MK_LBUTTON), lParam);
+        NativeMethods.PostMessageW(controlHandle, NativeMethods.WM_LBUTTONUP,      IntPtr.Zero,                          lParam);
+        NativeMethods.PostMessageW(controlHandle, NativeMethods.WM_LBUTTONDBLCLK,  new IntPtr(NativeMethods.MK_LBUTTON), lParam);
+        NativeMethods.PostMessageW(controlHandle, NativeMethods.WM_LBUTTONUP,      IntPtr.Zero,                          lParam);
+    }
+
+    /// <summary>Current window text of a control (GetWindowText), or empty if unreadable.</summary>
+    public static string ReadText(IntPtr controlHandle)
+    {
+        int len = NativeMethods.GetWindowTextLength(controlHandle);
+        if (len <= 0) return string.Empty;
+        var sb = new StringBuilder(len + 1);
+        NativeMethods.GetWindowTextW(controlHandle, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
     /// <summary>First visible control of the given window class under <paramref name="parent"/>.</summary>
     public static Win32Control? FirstVisibleOfClass(IntPtr parent, string className)
     {
