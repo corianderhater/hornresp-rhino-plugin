@@ -68,9 +68,13 @@ public sealed class GH_HornrespPlotlyPreview : GH_Component
         for (int i = 0; i < goos.Count; i++)
         {
             if (goos[i]?.Value is not { } resultSet || resultSet.IsEmpty) continue;
-            string name = i < names.Count && !string.IsNullOrWhiteSpace(names[i])
-                ? names[i]
-                : $"Series {i}";
+            string name;
+            if (i < names.Count && !string.IsNullOrWhiteSpace(names[i]))
+                name = names[i];
+            else if (!string.IsNullOrWhiteSpace(resultSet.Name))
+                name = resultSet.Name;   // record.Comment carried through HornrespSession
+            else
+                name = $"Series {i}";
             series.Add((name, resultSet));
         }
 

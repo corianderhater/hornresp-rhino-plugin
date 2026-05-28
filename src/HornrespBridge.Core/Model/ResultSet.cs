@@ -45,6 +45,13 @@ public sealed class ResultSet
 {
     private readonly Dictionary<ExportType, ResultCurve> _curves = new();
 
+    /// <summary>
+    /// Human-readable label for this result, used as the default series name in preview windows.
+    /// Populated from <see cref="HornrespRecord.Comment"/> at the end of the simulation session;
+    /// empty for results created outside that pipeline.
+    /// </summary>
+    public string Name { get; set; } = "";
+
     public IReadOnlyDictionary<ExportType, ResultCurve> Curves => _curves;
 
     public void Add(ResultCurve curve) => _curves[curve.Type] = curve;

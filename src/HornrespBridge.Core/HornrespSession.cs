@@ -139,6 +139,10 @@ public sealed class HornrespSession
                         results.Add(curve);
             }
 
+            // Carry the record's Comment through so preview windows can default the series legend
+            // to it instead of "Series 0".
+            results.Name = record.Comment ?? "";
+
             progress("Done", 1.0);
             return results;
         }

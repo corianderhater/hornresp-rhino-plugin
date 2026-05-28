@@ -69,14 +69,21 @@ public sealed class GH_HornrespPreview : GH_Component
             return;
         }
 
-        // Build the series payload — pair each non-empty ResultSet with a name (provided or default).
+        // Build the series payload — pair each non-empty ResultSet with a name. Priority:
+        //   1. an explicit override in the Names list, if the user wired one in
+        //   2. the result's own Name (carried over from the source record's Comment)
+        //   3. "Series N" as a last-resort placeholder
         var series = new List<(string Name, ResultSet Result)>();
         for (int i = 0; i < goos.Count; i++)
         {
             if (goos[i]?.Value is not { } resultSet || resultSet.IsEmpty) continue;
-            string name = i < names.Count && !string.IsNullOrWhiteSpace(names[i])
-                ? names[i]
-                : $"Series {i}";
+            string name;
+            if (i < names.Count && !string.IsNullOrWhiteSpace(names[i]))
+                name = names[i];
+            else if (!string.IsNullOrWhiteSpace(resultSet.Name))
+                name = resultSet.Name;
+            else
+                name = $"Series {i}";
             series.Add((name, resultSet));
         }
 

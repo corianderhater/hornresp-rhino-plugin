@@ -44,7 +44,10 @@
       "PowerShell($ErrorActionPreference = 'Stop'; $url = 'https://cdn.plot.ly/plotly-basic-2.35.2.min.js'; $out = 'src\\\\HornrespBridge.GH\\\\Assets\\\\plotly-basic.min.js'; Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing; \\(Get-Item $out\\).Length)",
       "PowerShell(Add-Type -AssemblyName 'System.Reflection'; $asm = [System.Reflection.Assembly]::LoadFrom\\('c:\\\\Users\\\\pawel\\\\Documents\\\\github\\\\hornresp-rhino-plugin\\\\src\\\\HornrespBridge.GH\\\\bin\\\\Debug\\\\HornrespBridge.GH.gha'\\); $asm.GetManifestResourceNames\\(\\))",
       "Bash(git ls-remote *)",
-      "Bash(echo \"exit=$?\")"
+      "Bash(echo \"exit=$?\")",
+      "WebSearch",
+      "WebFetch(domain:discourse.mcneel.com)",
+      "WebFetch(domain:www.poppastring.com)"
     ],
     "additionalDirectories": [
       "C:\\hornresps\\Hornresp\\Export",
